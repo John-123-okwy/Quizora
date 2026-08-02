@@ -35,6 +35,7 @@ export async function createQuestion({
   correctIndex,
   explanation,
   difficulty,
+  imageURL,
   createdBy,
   actor,
   subjectCode,
@@ -46,6 +47,7 @@ export async function createQuestion({
     correctIndex: Number(correctIndex),
     explanation: explanation.trim(),
     difficulty,
+    imageURL: imageURL || '',
     createdBy,
     createdAt: serverTimestamp(),
   });
@@ -113,6 +115,7 @@ export async function bulkCreateQuestions(questionsArray, createdBy, actor) {
         correctIndex: Number(q.correctIndex),
         explanation: (q.explanation || '').trim(),
         difficulty: q.difficulty || 'medium',
+        imageURL: q.imageURL || '',
         createdBy,
         createdAt: serverTimestamp(),
       });

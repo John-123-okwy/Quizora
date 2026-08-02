@@ -1,9 +1,11 @@
 /**
  * Expected CSV columns (with header row):
- * subjectCode,question,option1,option2,option3,option4,correctIndex,explanation,difficulty
+ * subjectCode,question,option1,option2,option3,option4,correctIndex,explanation,difficulty,imageURL
  *
  * correctIndex is 0-based (0 = option1, 1 = option2, etc.)
  * difficulty is optional: easy | medium | hard (defaults to medium)
+ * imageURL is optional — a direct link to an already-hosted image (e.g. from Cloudinary).
+ *   Leave blank or omit the column entirely if the question has no diagram.
  */
 
 export function parseQuestionsCSV(csvText, subjectsByCode) {
@@ -27,7 +29,7 @@ export function parseQuestionsCSV(csvText, subjectsByCode) {
       return;
     }
 
-    const [subjectCode, question, opt1, opt2, opt3, opt4, correctIndexRaw, explanation, difficulty] = cols;
+    const [subjectCode, question, opt1, opt2, opt3, opt4, correctIndexRaw, explanation, difficulty, imageURL] = cols;
     const subject = subjectsByCode[subjectCode.trim().toUpperCase()];
 
     if (!subject) {
@@ -48,6 +50,7 @@ export function parseQuestionsCSV(csvText, subjectsByCode) {
       correctIndex,
       explanation: explanation || '',
       difficulty: (difficulty || 'medium').toLowerCase(),
+      imageURL: (imageURL || '').trim(),
     });
   });
 
@@ -55,7 +58,6 @@ export function parseQuestionsCSV(csvText, subjectsByCode) {
 }
 
 function splitCSVLine(line) {
-  // Handles simple comma splitting with quoted fields containing commas
   const result = [];
   let current = '';
   let inQuotes = false;

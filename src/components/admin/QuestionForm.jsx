@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { uploadQuestionImageToCloudinary } from '../../services/cloudinary.service';
 import styles from './QuestionForm.module.css';
 
 const EMPTY_FORM = {
@@ -8,12 +9,16 @@ const EMPTY_FORM = {
   correctIndex: 0,
   explanation: '',
   difficulty: 'medium',
+  imageURL: '',
 };
 
 export default function QuestionForm({ subjects, onSubmit, editingQuestion, onCancelEdit }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState('');
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (editingQuestion) {
@@ -24,6 +29,7 @@ export default function QuestionForm({ subjects, onSubmit, editingQuestion, onCa
         correctIndex: editingQuestion.correctIndex,
         explanation: editingQuestion.explanation || '',
         difficulty: editingQuestion.difficulty || 'medium',
+        imageURL: editingQuestion.imageURL || '',
       });
     } else {
       setForm(EMPTY_FORM);
@@ -34,6 +40,35 @@ export default function QuestionForm({ subjects, onSubmit, editingQuestion, onCa
     const newOptions = [...form.options];
     newOptions[index] = value;
     setForm({ ...form, options: newOptions });
+  };
+
+  const handleImageSelect = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setImageError('');
+    if (!file.type.startsWith('image/')) {
+      setImageError('Please select an image file.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError('Image must be under 5MB.');
+      return;
+    }
+
+    try {
+      setUploadingImage(true);
+      const url = await uploadQuestionImageToCloudinary(file);
+      setForm((prev) => ({ ...prev, imageURL: url }));
+    } catch (err) {
+      setImageError('Failed to upload image. Try again.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setForm((prev) => ({ ...prev, imageURL: '' }));
   };
 
   const handleSubmit = async (e) => {
@@ -117,6 +152,39 @@ export default function QuestionForm({ subjects, onSubmit, editingQuestion, onCa
         />
       </div>
 
+      <div className={styles.imageSection}>
+        <label className={styles.optionsLabel}>Diagram / Image (optional)</label>
+
+        {form.imageURL ? (
+          <div className={styles.imagePreviewWrapper}>
+            <img src={form.imageURL} alt="Question diagram" className={styles.imagePreview} />
+            <button type="button" className={styles.removeImageBtn} onClick={handleRemoveImage} aria-label="Remove image">
+              ✕
+            </button>
+          </div>
+        ) : (
+          <div>
+            <button
+              type="button"
+              className={styles.uploadImageBtn}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingImage}
+            >
+              {uploadingImage ? 'Uploading...' : '📷 Upload Diagram'}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className={styles.hiddenFileInput}
+              onChange={handleImageSelect}
+            />
+          </div>
+        )}
+
+        {imageError && <div className={styles.imageUploadStatus} style={{ color: 'var(--color-danger)' }}>{imageError}</div>}
+      </div>
+
       <label className={styles.optionsLabel}>
         Options (select the radio button next to the correct answer)
       </label>
@@ -149,7 +217,7 @@ export default function QuestionForm({ subjects, onSubmit, editingQuestion, onCa
       </div>
 
       <div className={styles.actions}>
-        <button className={styles.submitBtn} type="submit" disabled={saving}>
+        <button className={styles.submitBtn} type="submit" disabled={saving || uploadingImage}>
           {saving ? 'Saving...' : editingQuestion ? 'Update Question' : 'Add Question'}
         </button>
         {editingQuestion && (

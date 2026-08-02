@@ -74,6 +74,7 @@ export default function QuestionTable({ questions, subjects, onEdit, onDelete })
                   <td>{subjectsById[q.subjectId]?.code || 'Unknown'}</td>
                   <td className={styles.questionCell}>
                     {q.text.length > 80 ? `${q.text.slice(0, 80)}...` : q.text}
+                    {q.imageURL && <span className={styles.imageIndicator} title="Has diagram">📷</span>}
                   </td>
                   <td>
                     <span className={`${styles.badge} ${styles[q.difficulty] || styles.medium}`}>

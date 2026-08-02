@@ -65,6 +65,7 @@ export default function ManageQuestions() {
         correctIndex: Number(form.correctIndex),
         explanation: form.explanation.trim(),
         difficulty: form.difficulty,
+        imageURL: form.imageURL || '',
       }, actor, subjectCode);
       setEditingQuestion(null);
     } else {

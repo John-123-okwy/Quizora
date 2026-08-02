@@ -149,3 +149,65 @@
   font-size: 0.85rem;
   margin-bottom: 1rem;
 }
+
+.imageSection {
+  margin-bottom: 1.25rem;
+}
+
+.imagePreviewWrapper {
+  position: relative;
+  display: inline-block;
+  margin-bottom: 0.75rem;
+}
+
+.imagePreview {
+  max-width: 220px;
+  max-height: 160px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  display: block;
+}
+
+.removeImageBtn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background-color: var(--color-danger);
+  color: #fff;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.removeImageBtn:hover {
+  opacity: 0.9;
+}
+
+.uploadImageBtn {
+  padding: 0.55rem 1rem;
+  background-color: transparent;
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.uploadImageBtn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.imageUploadStatus {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  margin-top: 0.4rem;
+}
+
+.hiddenFileInput {
+  display: none;
+}

@@ -146,7 +146,8 @@ export function generateFullReviewPDF(result, student) {
 
   result.answers.forEach((ans, idx) => {
     const questionLines = doc.splitTextToSize(`Q${idx + 1}. ${ans.questionText}`, pageWidth);
-    const estimatedHeight = questionLines.length * 5 + ans.options.length * 6 + 20;
+    const hasImage = !!ans.imageURL;
+    const estimatedHeight = questionLines.length * 5 + ans.options.length * 6 + (hasImage ? 8 : 0) + 20;
 
     if (y + estimatedHeight > 275) {
       doc.addPage();
@@ -158,6 +159,14 @@ export function generateFullReviewPDF(result, student) {
     doc.setTextColor(0, 0, 0);
     doc.text(questionLines, 14, y);
     y += questionLines.length * 5 + 2;
+
+    if (hasImage) {
+      doc.setFontSize(8.5);
+      doc.setFont(undefined, 'italic');
+      doc.setTextColor(...TEXT_MUTED);
+      doc.text('[This question included a diagram — view it in the app for the full question]', 18, y);
+      y += 6;
+    }
 
     doc.setFont(undefined, 'normal');
     ans.options.forEach((opt, optIdx) => {

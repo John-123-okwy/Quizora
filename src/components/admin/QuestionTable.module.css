@@ -133,3 +133,8 @@
   text-align: center;
   color: var(--color-text-muted);
 }
+
+.imageIndicator {
+  font-size: 0.9rem;
+  margin-left: 0.35rem;
+}

@@ -43,6 +43,7 @@ export async function submitExamResult({
       selectedIndex,
       isCorrect,
       explanation: q.explanation,
+      imageURL: q.imageURL || '',
     };
   });
 
@@ -73,7 +74,6 @@ export async function submitExamResult({
     details: `${subjectCode ? `[${subjectCode}] ` : ''}${subjectName} — scored ${score}/${questions.length}${tabSwitchCount ? ` (${tabSwitchCount} tab switch${tabSwitchCount > 1 ? 'es' : ''})` : ''}`,
   });
 
-  // If results are visible immediately, notify the student right away by email too
   if (resultVisible) {
     sendResultReleasedEmail({
       studentName: profile?.fullName || 'Student',
@@ -132,7 +132,6 @@ export async function setResultVisibility(resultId, visible, actor) {
     });
   }
 
-  // Only email when releasing (not when hiding)
   if (visible) {
     const resultSnap = await getDoc(doc(db, 'examResults', resultId));
     if (resultSnap.exists()) {
@@ -168,8 +167,6 @@ export async function releaseAllResultsForSubject(subjectId, subjectName, actor)
     });
   }
 
-  // Notify every student in this batch — only those who were previously hidden
-  // (snap was taken before the update, so we email everyone in this subject's results)
   for (const docSnap of snap.docs) {
     const result = docSnap.data();
     const profile = await getUserProfile(result.userId);

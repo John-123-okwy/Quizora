@@ -90,6 +90,10 @@ export default function ReviewAnswers() {
               </span>
             </div>
 
+            {ans.imageURL && (
+              <img src={ans.imageURL} alt="Question diagram" className={styles.reviewQuestionImage} />
+            )}
+
             <div className={styles.questionText}>{ans.questionText}</div>
 
             <div className={styles.options}>
