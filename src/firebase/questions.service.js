@@ -98,6 +98,52 @@ export async function deleteQuestion(questionId, questionText, actor, subjectCod
   }
 }
 
+export async function bulkDeleteQuestions(questionIds, actor) {
+  // Firestore batch write limit is 500 — chunk if needed
+  const chunks = [];
+  for (let i = 0; i < questionIds.length; i += 450) {
+    chunks.push(questionIds.slice(i, i + 450));
+  }
+
+  for (const chunk of chunks) {
+    const batch = writeBatch(db);
+    chunk.forEach((id) => {
+      batch.delete(doc(db, 'questions', id));
+    });
+    await batch.commit();
+  }
+
+  if (actor) {
+    logActivity({
+      actorId: actor.uid,
+      actorRole: actor.role,
+      actorName: actor.fullName,
+      actorEmail: actor.email,
+      action: 'Bulk deleted questions',
+      details: `${questionIds.length} question(s) deleted`,
+    });
+  }
+}
+
+export async function deleteQuestionsBySubject(subjectId) {
+  const q = query(questionsRef, where('subjectId', '==', subjectId));
+  const snap = await getDocs(q);
+
+  const chunks = [];
+  const docs = snap.docs;
+  for (let i = 0; i < docs.length; i += 450) {
+    chunks.push(docs.slice(i, i + 450));
+  }
+
+  for (const chunk of chunks) {
+    const batch = writeBatch(db);
+    chunk.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+
+  return docs.length;
+}
+
 export async function bulkCreateQuestions(questionsArray, createdBy, actor) {
   const chunks = [];
   for (let i = 0; i < questionsArray.length; i += 450) {

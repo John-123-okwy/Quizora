@@ -13,6 +13,7 @@ import {
   updateQuestion,
   deleteQuestion,
   bulkCreateQuestions,
+  bulkDeleteQuestions,
 } from '../../firebase/questions.service';
 import styles from './ManageQuestions.module.css';
 
@@ -83,6 +84,11 @@ export default function ManageQuestions() {
     const subjectCode = subjectsById[questionToDelete.subjectId]?.code;
     await deleteQuestion(questionToDelete.id, questionToDelete.text, actor, subjectCode);
     setQuestionToDelete(null);
+    await loadData();
+  };
+
+  const handleBulkDelete = async (questionIds) => {
+    await bulkDeleteQuestions(questionIds, actor);
     await loadData();
   };
 
@@ -159,6 +165,7 @@ export default function ManageQuestions() {
                 setActiveTab('single');
               }}
               onDelete={setQuestionToDelete}
+              onBulkDelete={handleBulkDelete}
             />
           </>
         )}

@@ -11,6 +11,7 @@ import {
   updateSubject,
   toggleSubjectActive,
   deleteSubject,
+  getQuestionCountForSubject,
 } from '../../firebase/subjects.service';
 import styles from './ManageSubjects.module.css';
 
@@ -20,6 +21,9 @@ export default function ManageSubjects() {
   const [loading, setLoading] = useState(true);
   const [editingSubject, setEditingSubject] = useState(null);
   const [subjectToDelete, setSubjectToDelete] = useState(null);
+  const [linkedQuestionCount, setLinkedQuestionCount] = useState(0);
+  const [checkingCount, setCheckingCount] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const actor = { uid: currentUser.uid, role: userProfile.role, fullName: userProfile.fullName, email: userProfile.email };
 
@@ -56,9 +60,19 @@ export default function ManageSubjects() {
     await loadSubjects();
   };
 
+  const handleRequestDelete = async (subject) => {
+    setSubjectToDelete(subject);
+    setCheckingCount(true);
+    const count = await getQuestionCountForSubject(subject.id);
+    setLinkedQuestionCount(count);
+    setCheckingCount(false);
+  };
+
   const handleDeleteConfirmed = async () => {
+    setDeleting(true);
     await deleteSubject(subjectToDelete.id, subjectToDelete.name, actor, subjectToDelete.code);
     setSubjectToDelete(null);
+    setDeleting(false);
     await loadSubjects();
   };
 
@@ -82,7 +96,7 @@ export default function ManageSubjects() {
           <SubjectTable
             subjects={subjects}
             onEdit={setEditingSubject}
-            onDelete={setSubjectToDelete}
+            onDelete={handleRequestDelete}
             onToggleActive={handleToggleActive}
           />
         )}
@@ -91,8 +105,12 @@ export default function ManageSubjects() {
       {subjectToDelete && (
         <ConfirmModal
           title="Delete Subject"
-          message={`Are you sure you want to delete "${subjectToDelete.name}"? This cannot be undone and any related questions will become orphaned.`}
-          confirmLabel="Delete"
+          message={
+            checkingCount
+              ? 'Checking linked questions...'
+              : `Are you sure you want to delete "${subjectToDelete.name}"? This cannot be undone, and will also permanently delete ${linkedQuestionCount} linked question(s).`
+          }
+          confirmLabel={deleting ? 'Deleting...' : 'Delete'}
           onConfirm={handleDeleteConfirmed}
           onCancel={() => setSubjectToDelete(null)}
         />

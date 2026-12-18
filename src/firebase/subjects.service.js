@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './config';
 import { logActivity } from './activityLog.service';
+import { deleteQuestionsBySubject } from './questions.service';
 
 const subjectsRef = collection(db, 'subjects');
 
@@ -101,7 +102,17 @@ export async function toggleSubjectActive(subjectId, isActive, subjectName, acto
   }
 }
 
+export async function getQuestionCountForSubject(subjectId) {
+  const questionsRef = collection(db, 'questions');
+  const q = query(questionsRef, where('subjectId', '==', subjectId));
+  const snap = await getDocs(q);
+  return snap.docs.length;
+}
+
 export async function deleteSubject(subjectId, subjectName, actor, subjectCode) {
+  // Cascade: remove every question tied to this subject first
+  const deletedQuestionCount = await deleteQuestionsBySubject(subjectId);
+
   const subjectDoc = doc(db, 'subjects', subjectId);
   await deleteDoc(subjectDoc);
 
@@ -112,7 +123,9 @@ export async function deleteSubject(subjectId, subjectName, actor, subjectCode) 
       actorName: actor.fullName,
       actorEmail: actor.email,
       action: 'Deleted subject',
-      details: subjectCode ? `${subjectName} (${subjectCode})` : subjectName,
+      details: `${subjectCode ? `${subjectName} (${subjectCode})` : subjectName} — ${deletedQuestionCount} question(s) also removed`,
     });
   }
+
+  return deletedQuestionCount;
 }
