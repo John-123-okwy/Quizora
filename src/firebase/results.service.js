@@ -214,6 +214,34 @@ export async function deleteResult(resultId, subjectName, actor) {
   }
 }
 
+export async function bulkDeleteResults(resultIds, subjectName, actor) {
+  const chunks = [];
+  for (let i = 0; i < resultIds.length; i += 450) {
+    chunks.push(resultIds.slice(i, i + 450));
+  }
+
+  for (const chunk of chunks) {
+    const batch = writeBatch(db);
+    chunk.forEach((id) => {
+      batch.delete(doc(db, 'examResults', id));
+    });
+    await batch.commit();
+  }
+
+  if (actor) {
+    logActivity({
+      actorId: actor.uid,
+      actorRole: actor.role,
+      actorName: actor.fullName,
+      actorEmail: actor.email,
+      action: 'Deleted selected results',
+      details: `${subjectName} — ${resultIds.length} result(s) deleted`,
+    });
+  }
+
+  return resultIds.length;
+}
+
 export async function deleteAllResultsForSubject(subjectId, subjectName, actor) {
   const q = query(resultsRef, where('subjectId', '==', subjectId));
   const snap = await getDocs(q);

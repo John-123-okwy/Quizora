@@ -11,21 +11,37 @@ import { logActivity } from '../firebase/activityLog.service';
 
 const AuthContext = createContext(null);
 
+const SUSPENDED_MESSAGE =
+  'Your account has been suspended. Please contact your administrator.';
+
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [accessMessage, setAccessMessage] = useState('');
 
   useEffect(() => {
     const unsubscribe = subscribeToAuthChanges(async (user) => {
       setCurrentUser(user);
-      if (user) {
-        const profile = await getUserProfile(user.uid);
-        setUserProfile(profile);
-      } else {
-        setUserProfile(null);
+      try {
+        if (user) {
+          const profile = await getUserProfile(user.uid);
+          if (profile?.status === 'suspended') {
+            setAccessMessage(SUSPENDED_MESSAGE);
+            setCurrentUser(null);
+            setUserProfile(null);
+            await logoutUser();
+          } else {
+            setUserProfile((prev) => profile ?? prev);
+          }
+        } else {
+          setUserProfile(null);
+        }
+      } catch (err) {
+        console.error('Failed to load user profile:', err);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     });
     return unsubscribe;
   }, []);
@@ -45,8 +61,17 @@ export function AuthProvider({ children }) {
   };
 
   const login = async (email, password) => {
+    setAccessMessage('');
     const user = await loginUser({ email, password });
     const profile = await getUserProfile(user.uid);
+
+    if (profile?.status === 'suspended') {
+      await logoutUser();
+      const suspendedError = new Error(SUSPENDED_MESSAGE);
+      suspendedError.code = 'app/account-suspended';
+      throw suspendedError;
+    }
+
     logActivity({
       actorId: user.uid,
       actorRole: profile?.role || 'user',
@@ -71,6 +96,7 @@ export function AuthProvider({ children }) {
     currentUser,
     userProfile,
     loading,
+    accessMessage,
     register,
     login,
     logout,
