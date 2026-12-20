@@ -8,8 +8,8 @@
 .sidebar {
   position: fixed;
   top: 0;
+  bottom: 0;
   left: 0;
-  height: 100%;
   width: 260px;
   max-width: 85vw;
   background-color: var(--color-surface);
@@ -19,7 +19,9 @@
   transition: transform var(--transition-fast);
   display: flex;
   flex-direction: column;
-  padding: 1rem;
+  padding: 1rem 1rem calc(2rem + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .sidebarOpen {
@@ -31,6 +33,7 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 1.5rem;
+  flex-shrink: 0;
 }
 
 .closeBtn {
@@ -38,6 +41,8 @@
   font-size: 1.2rem;
   color: var(--color-text);
   padding: 0.25rem 0.5rem;
+  min-width: 40px;
+  min-height: 40px;
   border-radius: var(--radius-sm);
 }
 
@@ -49,10 +54,15 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  flex-shrink: 0;
+  margin-bottom: 1.5rem;
 }
 
 .navLink {
+  display: flex;
+  align-items: center;
   padding: 0.65rem 0.75rem;
+  min-height: 44px;
   border-radius: var(--radius-sm);
   color: var(--color-text);
   font-size: 0.95rem;
@@ -69,6 +79,8 @@
 
 .logoutBtn {
   margin-top: auto;
+  flex-shrink: 0;
+  min-height: 46px;
   background-color: transparent;
   border: 1px solid var(--color-danger);
   color: var(--color-danger);

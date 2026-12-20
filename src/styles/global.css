@@ -6,12 +6,17 @@
   padding: 0;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
 }
 
 html {
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-x: none;
 }
 
 body {
@@ -20,26 +25,55 @@ body {
   color: var(--color-text);
   transition: background-color var(--transition-fast), color var(--transition-fast);
   overflow-x: hidden;
+  overflow-wrap: break-word;
+}
+
+/*
+  Anything that ends up slightly too wide is trimmed here instead of letting the
+  whole page drag sideways. "clip" (unlike "hidden") does not create a scroll
+  container, so the sticky navbar and window scrolling keep working. Fixed
+  elements (sidebar, modals, banners) are not affected.
+*/
+#root {
+  overflow-x: clip;
 }
 
 button {
   font-family: inherit;
   cursor: pointer;
   border: none;
+  touch-action: manipulation;
 }
 
 a {
   text-decoration: none;
   color: inherit;
+  touch-action: manipulation;
 }
 
-ul, ol {
+ul,
+ol {
   list-style: none;
 }
 
 img {
   max-width: 100%;
   display: block;
+}
+
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+
+/* Phones zoom the page when a field's text is under 16px. Keep fields at 16px. */
+@media (max-width: 768px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* Global small-screen tightening */
