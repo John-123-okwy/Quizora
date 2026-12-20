@@ -47,6 +47,9 @@ export default function ManageSubjects() {
         timeLimitMinutes: Number(form.timeLimitMinutes),
         resultsVisibility: form.resultsVisibility,
         tabSwitchLimit: form.tabSwitchLimit ? Number(form.tabSwitchLimit) : null,
+        allowCustomize: !!form.allowCustomize,
+        maxQuestions: form.allowCustomize ? Number(form.maxQuestions) : null,
+        maxMinutes: form.allowCustomize ? Number(form.maxMinutes) : null,
       }, actor);
       setEditingSubject(null);
     } else {

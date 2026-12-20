@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../../components/layout/DashboardLayout';
+import Spinner from '../../components/common/Spinner';
 import { useAuth } from '../../contexts/AuthContext';
 import { getResultsByUser } from '../../firebase/results.service';
 import { formatFirestoreTimestamp } from '../../utils/formatDate';
@@ -11,12 +12,13 @@ export default function MyResults() {
   const navigate = useNavigate();
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    getResultsByUser(currentUser.uid).then((data) => {
-      setResults(data);
-      setLoading(false);
-    });
+    getResultsByUser(currentUser.uid)
+      .then((data) => setResults(data))
+      .catch(() => setError('Could not load your results. Check your connection and refresh.'))
+      .finally(() => setLoading(false));
   }, [currentUser]);
 
   return (
@@ -27,8 +29,10 @@ export default function MyResults() {
           <p>All your past exam attempts. Locked results become viewable here once released.</p>
         </div>
 
+        {error && <div className={styles.errorMsg}>{error}</div>}
+
         {loading ? (
-          <p className={styles.loading}>Loading...</p>
+          <Spinner label="Loading your results..." />
         ) : results.length === 0 ? (
           <div className={styles.tableWrapper}>
             <p className={styles.empty}>You haven't taken any exams yet.</p>
@@ -48,7 +52,12 @@ export default function MyResults() {
               <tbody>
                 {results.map((r) => (
                   <tr key={r.id}>
-                    <td>{r.subjectName}</td>
+                    <td>
+                      <div className={styles.subjectCell}>
+                        <span>{r.subjectName}</span>
+                        {r.isPractice && <span className={styles.practiceBadge}>Practice</span>}
+                      </div>
+                    </td>
                     <td>{formatFirestoreTimestamp(r.submittedAt)}</td>
                     <td>{r.resultVisible ? `${r.score}/${r.totalQuestions}` : '—'}</td>
                     <td>

@@ -16,10 +16,16 @@ import { getQuestionsBySubject } from '../../firebase/questions.service';
 import { submitExamResult } from '../../firebase/results.service';
 import { shuffleArray } from '../../utils/shuffle';
 import { shuffleQuestionOptions } from '../../utils/shuffleOptions';
+import {
+  readCustomConfig,
+  clearCustomConfig,
+  clampInt,
+} from '../../utils/customExamConfig';
 import styles from './Quiz.module.css';
 
 export default function Quiz() {
   const { subjectId } = useParams();
+  // key forces a full remount whenever the subject changes (multi-subject sessions)
   return <QuizInner key={subjectId} subjectId={subjectId} />;
 }
 
@@ -28,97 +34,169 @@ function QuizInner({ subjectId }) {
   const navigate = useNavigate();
   const { getSessionInfoForSubject, recordResult } = useExamSession();
 
+  // Captured once at mount: is this subject part of a multi-subject session?
+  const [initialSessionInfo] = useState(() => getSessionInfoForSubject(subjectId));
+
   const [subject, setSubject] = useState(null);
+  const [examConfig, setExamConfig] = useState(null); // { numQuestions, timeLimitMinutes }
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
-  const [showUnansweredWarning, setShowUnansweredWarning] = useState(false);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [showNextSubjectModal, setShowNextSubjectModal] = useState(false);
   const [pendingNextSubjectId, setPendingNextSubjectId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const startTimeRef = useRef(Date.now());
   const hasSubmittedRef = useRef(false);
 
-  const { switchCount, showWarning, dismissWarning, getViolations } = useTabSwitchDetection(!!subject && !submitting);
+  const isPractice = subject?.allowCustomize === true;
+
+  const { switchCount, showWarning, dismissWarning, getViolations } = useTabSwitchDetection(
+    !!subject && !submitting && !isPractice
+  );
 
   useEffect(() => {
-    async function loadExam() {
-      const subjectData = await getSubjectById(subjectId);
-      const questionsData = await getQuestionsBySubject(subjectId);
+    let cancelled = false;
 
-      if (subjectData) {
-        const limited = shuffleArray(questionsData).slice(0, subjectData.numQuestions);
-        const withShuffledOptions = limited.map(shuffleQuestionOptions);
-        setQuestions(withShuffledOptions);
-        setSubject(subjectData);
+    async function loadExam() {
+      try {
+        const subjectData = await getSubjectById(subjectId);
+        const questionsData = await getQuestionsBySubject(subjectId);
+        if (cancelled) return;
+
+        if (subjectData) {
+          let numQ = subjectData.numQuestions;
+          let minutes = subjectData.timeLimitMinutes;
+
+          // Student customization only applies to practice subjects started on their
+          // own (not inside a combined session), and is always re-checked against the
+          // admin's limits.
+          if (subjectData.allowCustomize === true && initialSessionInfo.totalSubjects === 1) {
+            const cfg = readCustomConfig(subjectId);
+            if (cfg) {
+              const maxQ = Math.min(
+                subjectData.maxQuestions || subjectData.numQuestions,
+                questionsData.length
+              );
+              const maxM = subjectData.maxMinutes || subjectData.timeLimitMinutes;
+              numQ = clampInt(cfg.numQuestions, 1, Math.max(1, maxQ));
+              minutes = clampInt(cfg.timeLimitMinutes, 1, Math.max(1, maxM));
+            }
+          }
+
+          const limited = shuffleArray(questionsData).slice(0, numQ);
+          const withShuffledOptions = limited.map(shuffleQuestionOptions);
+
+          setQuestions(withShuffledOptions);
+          setExamConfig({ numQuestions: numQ, timeLimitMinutes: minutes });
+          setSubject(subjectData);
+        }
+      } catch (err) {
+        console.error('Failed to load exam:', err);
+        if (!cancelled) {
+          setLoadError('Could not load this exam. Check your connection and refresh the page.');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      setLoading(false);
     }
+
     loadExam();
-  }, [subjectId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [subjectId, initialSessionInfo]);
 
   const handleSubmit = useCallback(
     async (isTimeout = false) => {
       if (hasSubmittedRef.current) return;
-      if (!subject || questions.length === 0) return;
+      if (!subject || !examConfig || questions.length === 0) return;
       hasSubmittedRef.current = true;
       setSubmitting(true);
+      setSubmitError('');
+      setShowSubmitConfirm(false);
 
       const timeTakenSeconds = Math.round((Date.now() - startTimeRef.current) / 1000);
 
-      const result = await submitExamResult({
-        userId: currentUser.uid,
-        subjectId,
-        subjectName: subject.name,
-        subjectCode: subject.code,
-        resultsVisibility: subject.resultsVisibility || 'immediate',
-        answers,
-        questions,
-        timeTakenSeconds,
-        tabSwitchCount: switchCount,
-        tabSwitchViolations: getViolations(),
-      });
+      try {
+        const result = await submitExamResult({
+          userId: currentUser.uid,
+          subjectId,
+          subjectName: subject.name,
+          subjectCode: subject.code,
+          resultsVisibility: subject.resultsVisibility || 'immediate',
+          answers,
+          questions,
+          timeTakenSeconds,
+          tabSwitchCount: isPractice ? 0 : switchCount,
+          tabSwitchViolations: isPractice ? [] : getViolations(),
+          isPractice,
+        });
 
-      recordResult(subjectId, result.id);
-      const { isLast, nextSubjectId, totalSubjects } = getSessionInfoForSubject(subjectId);
+        clearCustomConfig();
+        recordResult(subjectId, result.id);
+        const { isLast, nextSubjectId, totalSubjects } = getSessionInfoForSubject(subjectId);
 
-      if (!isLast && nextSubjectId) {
-        if (isTimeout) {
-          navigate(`/exam/${nextSubjectId}`, { replace: true });
+        if (!isLast && nextSubjectId) {
+          if (isTimeout) {
+            navigate(`/exam/${nextSubjectId}`, { replace: true });
+          } else {
+            setPendingNextSubjectId(nextSubjectId);
+            setShowNextSubjectModal(true);
+            setSubmitting(false);
+          }
+        } else if (totalSubjects > 1) {
+          navigate('/session-result', { replace: true });
         } else {
-          setPendingNextSubjectId(nextSubjectId);
-          setShowNextSubjectModal(true);
-          setSubmitting(false);
+          navigate(`/result/${result.id}`, { replace: true });
         }
-      } else if (totalSubjects > 1) {
-        navigate('/session-result', { replace: true });
-      } else {
-        navigate(`/result/${result.id}`, { replace: true });
+      } catch (err) {
+        console.error('Submit failed:', err);
+        hasSubmittedRef.current = false;
+        setSubmitting(false);
+        setSubmitError(
+          'Could not submit your exam. Check your internet connection and press Submit again.'
+        );
       }
     },
-    [currentUser, subjectId, subject, answers, questions, navigate, recordResult, getSessionInfoForSubject, switchCount, getViolations]
+    [
+      currentUser,
+      subjectId,
+      subject,
+      examConfig,
+      answers,
+      questions,
+      navigate,
+      recordResult,
+      getSessionInfoForSubject,
+      switchCount,
+      getViolations,
+      isPractice,
+    ]
   );
 
   // Auto-submit if this subject has an admin-set tab-switch limit and it's been exceeded
   useEffect(() => {
     if (
+      !isPractice &&
       subject?.tabSwitchLimit &&
       switchCount >= subject.tabSwitchLimit &&
       !hasSubmittedRef.current
     ) {
       handleSubmit(false);
     }
-  }, [switchCount, subject, handleSubmit]);
+  }, [switchCount, subject, isPractice, handleSubmit]);
 
   const { secondsLeft } = useTimer(
-    subject ? subject.timeLimitMinutes * 60 : 0,
+    examConfig ? examConfig.timeLimitMinutes * 60 : 0,
     () => {
       if (!hasSubmittedRef.current) handleSubmit(true);
     },
-    !!subject
+    !!examConfig
   );
 
   const answeredMap = useMemo(() => {
@@ -138,16 +216,7 @@ function QuizInner({ subjectId }) {
   };
 
   const handleNext = () => {
-    if (isLastQuestion) {
-      const unansweredCount = questions.length - answeredCount;
-      if (unansweredCount > 0) {
-        setShowUnansweredWarning(true);
-      } else {
-        setShowSubmitConfirm(true);
-      }
-    } else {
-      setCurrentIndex((prev) => prev + 1);
-    }
+    if (!isLastQuestion) setCurrentIndex((prev) => prev + 1);
   };
 
   const handlePrev = () => {
@@ -156,7 +225,13 @@ function QuizInner({ subjectId }) {
 
   const handleJumpTo = (index) => {
     setCurrentIndex(index);
-    setShowUnansweredWarning(false);
+  };
+
+  // Students may submit at any time — unanswered questions are simply marked wrong
+  const requestSubmit = () => {
+    if (submitting) return;
+    setSubmitError('');
+    setShowSubmitConfirm(true);
   };
 
   const handleContinueToNextSubject = () => {
@@ -167,6 +242,14 @@ function QuizInner({ subjectId }) {
     return (
       <DashboardLayout>
         <Spinner label="Loading exam..." />
+      </DashboardLayout>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <DashboardLayout>
+        <p className={styles.loading}>{loadError}</p>
       </DashboardLayout>
     );
   }
@@ -182,22 +265,37 @@ function QuizInner({ subjectId }) {
   }
 
   const currentQuestion = questions[currentIndex];
+  const unansweredCount = questions.length - answeredCount;
+
+  const submitTitle = unansweredCount > 0 ? 'Unanswered Questions' : 'Submit Exam';
+  const submitMessage =
+    unansweredCount > 0
+      ? `You have ${unansweredCount} unanswered question${unansweredCount === 1 ? '' : 's'}. Unanswered questions are marked wrong. Submit anyway, or cancel to go back and finish them.`
+      : `You've answered all ${questions.length} questions. Once submitted, you cannot change your answers. Submit now?`;
+  const submitLabel = unansweredCount > 0 ? 'Submit Anyway' : 'Submit';
 
   return (
     <DashboardLayout>
       <div className={styles.layout}>
         <div className={styles.topBar}>
-          <span className={styles.subjectName}>{subject.name}</span>
+          <div className={styles.titleGroup}>
+            <span className={styles.subjectName}>{subject.name}</span>
+            {isPractice && <span className={styles.practiceTag}>Practice</span>}
+          </div>
           <ProgressCounter answeredCount={answeredCount} totalCount={questions.length} />
-          <Timer secondsLeft={secondsLeft} />
+          <div className={styles.topBarRight}>
+            <Timer secondsLeft={secondsLeft} />
+            <button
+              className={styles.topSubmitBtn}
+              onClick={requestSubmit}
+              disabled={submitting}
+            >
+              {submitting ? 'Submitting...' : 'Submit'}
+            </button>
+          </div>
         </div>
 
-        {showUnansweredWarning && (
-          <div className={styles.warningBanner}>
-            You have {questions.length - answeredCount} unanswered question(s).
-            Use the navigator to go back, or click Submit again to proceed anyway.
-          </div>
-        )}
+        {submitError && <div className={styles.errorBanner}>{submitError}</div>}
 
         <div>
           <QuestionCard
@@ -209,21 +307,18 @@ function QuizInner({ subjectId }) {
           />
 
           <div className={styles.navButtons}>
-            <button className={`${styles.navBtn} ${styles.prevBtn}`} onClick={handlePrev} disabled={currentIndex === 0}>
+            <button
+              className={`${styles.navBtn} ${styles.prevBtn}`}
+              onClick={handlePrev}
+              disabled={currentIndex === 0}
+            >
               Previous
             </button>
 
             {isLastQuestion ? (
               <button
                 className={`${styles.navBtn} ${styles.submitBtn}`}
-                onClick={() => {
-                  const unansweredCount = questions.length - answeredCount;
-                  if (unansweredCount > 0) {
-                    setShowUnansweredWarning(true);
-                  } else {
-                    setShowSubmitConfirm(true);
-                  }
-                }}
+                onClick={requestSubmit}
                 disabled={submitting}
               >
                 {submitting ? 'Submitting...' : 'Submit'}
@@ -264,9 +359,9 @@ function QuizInner({ subjectId }) {
 
       {showSubmitConfirm && (
         <ConfirmModal
-          title="Submit Exam"
-          message={`You've answered ${answeredCount} of ${questions.length} questions. Once submitted, you cannot change your answers. Proceed?`}
-          confirmLabel="Submit"
+          title={submitTitle}
+          message={submitMessage}
+          confirmLabel={submitLabel}
           onConfirm={() => handleSubmit(false)}
           onCancel={() => setShowSubmitConfirm(false)}
         />

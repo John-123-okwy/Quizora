@@ -31,6 +31,26 @@
   border-bottom: none;
 }
 
+.nameCell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.practiceBadge {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background-color: rgba(47, 111, 237, 0.14);
+  color: var(--color-primary);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.subText {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+}
+
 .badge {
   display: inline-block;
   padding: 0.2rem 0.6rem;
@@ -102,4 +122,22 @@
   padding: 2rem;
   text-align: center;
   color: var(--color-text-muted);
+}
+
+@media (max-width: 600px) {
+  .table th,
+  .table td {
+    padding: 0.65rem 0.6rem;
+    font-size: 0.8rem;
+  }
+
+  .actionsCell {
+    flex-direction: column;
+  }
+
+  .iconBtn {
+    width: 100%;
+    text-align: center;
+    min-height: 36px;
+  }
 }

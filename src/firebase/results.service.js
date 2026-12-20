@@ -29,6 +29,7 @@ export async function submitExamResult({
   timeTakenSeconds,
   tabSwitchCount,
   tabSwitchViolations,
+  isPractice,
 }) {
   let score = 0;
   const answerDetails = questions.map((q) => {
@@ -59,30 +60,39 @@ export async function submitExamResult({
     answers: answerDetails,
     timeTakenSeconds,
     resultVisible,
+    isPractice: !!isPractice,
     tabSwitchCount: tabSwitchCount || 0,
     tabSwitchViolations: tabSwitchViolations || [],
     submittedAt: serverTimestamp(),
   });
 
-  const profile = await getUserProfile(userId);
-  logActivity({
-    actorId: userId,
-    actorRole: profile?.role || 'user',
-    actorName: profile?.fullName || 'Unknown User',
-    actorEmail: profile?.email || '',
-    action: 'Submitted exam',
-    details: `${subjectCode ? `[${subjectCode}] ` : ''}${subjectName} — scored ${score}/${questions.length}${tabSwitchCount ? ` (${tabSwitchCount} tab switch${tabSwitchCount > 1 ? 'es' : ''})` : ''}`,
-  });
+  // Practice results skip the activity log and the result email.
+  // A failure here must never make a saved submission look like it failed.
+  if (!isPractice) {
+    try {
+      const profile = await getUserProfile(userId);
+      logActivity({
+        actorId: userId,
+        actorRole: profile?.role || 'user',
+        actorName: profile?.fullName || 'Unknown User',
+        actorEmail: profile?.email || '',
+        action: 'Submitted exam',
+        details: `${subjectCode ? `[${subjectCode}] ` : ''}${subjectName} — scored ${score}/${questions.length}${tabSwitchCount ? ` (${tabSwitchCount} tab switch${tabSwitchCount > 1 ? 'es' : ''})` : ''}`,
+      });
 
-  if (resultVisible) {
-    sendResultReleasedEmail({
-      studentName: profile?.fullName || 'Student',
-      studentEmail: profile?.email,
-      subjectName,
-      subjectCode,
-      score,
-      totalQuestions: questions.length,
-    });
+      if (resultVisible) {
+        sendResultReleasedEmail({
+          studentName: profile?.fullName || 'Student',
+          studentEmail: profile?.email,
+          subjectName,
+          subjectCode,
+          score,
+          totalQuestions: questions.length,
+        });
+      }
+    } catch (err) {
+      console.error('Post-submit side effects failed:', err);
+    }
   }
 
   return { id: docRef.id, score, totalQuestions: questions.length, answers: answerDetails, resultVisible };
@@ -132,19 +142,22 @@ export async function setResultVisibility(resultId, visible, actor) {
     });
   }
 
+  // Email only when releasing, and never for practice results
   if (visible) {
     const resultSnap = await getDoc(doc(db, 'examResults', resultId));
     if (resultSnap.exists()) {
       const result = resultSnap.data();
-      const profile = await getUserProfile(result.userId);
-      sendResultReleasedEmail({
-        studentName: profile?.fullName || 'Student',
-        studentEmail: profile?.email,
-        subjectName: result.subjectName,
-        subjectCode: result.subjectCode,
-        score: result.score,
-        totalQuestions: result.totalQuestions,
-      });
+      if (!result.isPractice) {
+        const profile = await getUserProfile(result.userId);
+        sendResultReleasedEmail({
+          studentName: profile?.fullName || 'Student',
+          studentEmail: profile?.email,
+          subjectName: result.subjectName,
+          subjectCode: result.subjectCode,
+          score: result.score,
+          totalQuestions: result.totalQuestions,
+        });
+      }
     }
   }
 }
@@ -169,6 +182,7 @@ export async function releaseAllResultsForSubject(subjectId, subjectName, actor)
 
   for (const docSnap of snap.docs) {
     const result = docSnap.data();
+    if (result.isPractice) continue;
     const profile = await getUserProfile(result.userId);
     sendResultReleasedEmail({
       studentName: profile?.fullName || 'Student',

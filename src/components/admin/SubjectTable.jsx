@@ -25,10 +25,27 @@ export default function SubjectTable({ subjects, onEdit, onDelete, onToggleActiv
         <tbody>
           {subjects.map((subject) => (
             <tr key={subject.id}>
-              <td>{subject.name}</td>
+              <td>
+                <div className={styles.nameCell}>
+                  <span>{subject.name}</span>
+                  {subject.allowCustomize && (
+                    <span className={styles.practiceBadge}>Practice</span>
+                  )}
+                </div>
+              </td>
               <td>{subject.code}</td>
-              <td>{subject.numQuestions}</td>
-              <td>{subject.timeLimitMinutes} min</td>
+              <td>
+                <div>{subject.numQuestions}</div>
+                {subject.allowCustomize && subject.maxQuestions && (
+                  <div className={styles.subText}>max {subject.maxQuestions}</div>
+                )}
+              </td>
+              <td>
+                <div>{subject.timeLimitMinutes} min</div>
+                {subject.allowCustomize && subject.maxMinutes && (
+                  <div className={styles.subText}>max {subject.maxMinutes} min</div>
+                )}
+              </td>
               <td>
                 <span
                   className={`${styles.badge} ${

@@ -41,6 +41,9 @@ export async function createSubject({
   timeLimitMinutes,
   resultsVisibility,
   tabSwitchLimit,
+  allowCustomize,
+  maxQuestions,
+  maxMinutes,
   createdBy,
   actor,
 }) {
@@ -51,6 +54,9 @@ export async function createSubject({
     timeLimitMinutes: Number(timeLimitMinutes),
     resultsVisibility: resultsVisibility || 'immediate',
     tabSwitchLimit: tabSwitchLimit ? Number(tabSwitchLimit) : null,
+    allowCustomize: !!allowCustomize,
+    maxQuestions: allowCustomize ? Number(maxQuestions) : null,
+    maxMinutes: allowCustomize ? Number(maxMinutes) : null,
     isActive: true,
     createdBy,
     createdAt: serverTimestamp(),
@@ -63,7 +69,7 @@ export async function createSubject({
       actorName: actor.fullName,
       actorEmail: actor.email,
       action: 'Created subject',
-      details: `${name.trim()} (${code.trim().toUpperCase()})`,
+      details: `${name.trim()} (${code.trim().toUpperCase()})${allowCustomize ? ' — practice subject' : ''}`,
     });
   }
 

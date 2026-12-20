@@ -8,6 +8,9 @@ const EMPTY_FORM = {
   timeLimitMinutes: '',
   resultsVisibility: 'immediate',
   tabSwitchLimit: '',
+  allowCustomize: false,
+  maxQuestions: '',
+  maxMinutes: '',
 };
 
 export default function SubjectForm({ onSubmit, editingSubject, onCancelEdit }) {
@@ -24,6 +27,9 @@ export default function SubjectForm({ onSubmit, editingSubject, onCancelEdit }) 
         timeLimitMinutes: editingSubject.timeLimitMinutes,
         resultsVisibility: editingSubject.resultsVisibility || 'immediate',
         tabSwitchLimit: editingSubject.tabSwitchLimit || '',
+        allowCustomize: editingSubject.allowCustomize === true,
+        maxQuestions: editingSubject.maxQuestions || '',
+        maxMinutes: editingSubject.maxMinutes || '',
       });
     } else {
       setForm(EMPTY_FORM);
@@ -32,6 +38,16 @@ export default function SubjectForm({ onSubmit, editingSubject, onCancelEdit }) 
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleCustomizeToggle = (e) => {
+    const checked = e.target.checked;
+    setForm((prev) => ({
+      ...prev,
+      allowCustomize: checked,
+      maxQuestions: checked && !prev.maxQuestions ? prev.numQuestions : prev.maxQuestions,
+      maxMinutes: checked && !prev.maxMinutes ? prev.timeLimitMinutes : prev.maxMinutes,
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -55,6 +71,18 @@ export default function SubjectForm({ onSubmit, editingSubject, onCancelEdit }) 
     if (form.tabSwitchLimit && Number(form.tabSwitchLimit) < 1) {
       setError('Tab-switch limit must be at least 1, or left blank to disable.');
       return;
+    }
+    if (form.allowCustomize) {
+      const maxQ = Number(form.maxQuestions);
+      const maxM = Number(form.maxMinutes);
+      if (!maxQ || maxQ < 1) {
+        setError('Set the maximum number of questions students can choose (at least 1).');
+        return;
+      }
+      if (!maxM || maxM < 1) {
+        setError('Set the maximum minutes students can choose (at least 1).');
+        return;
+      }
     }
 
     try {
@@ -103,22 +131,24 @@ export default function SubjectForm({ onSubmit, editingSubject, onCancelEdit }) 
 
       <div className={styles.row}>
         <div className={styles.field}>
-          <label htmlFor="numQuestions">Number of Questions</label>
+          <label htmlFor="numQuestions">Number of Questions (default)</label>
           <input
             id="numQuestions"
             name="numQuestions"
             type="number"
+            inputMode="numeric"
             min="1"
             value={form.numQuestions}
             onChange={handleChange}
           />
         </div>
         <div className={styles.field}>
-          <label htmlFor="timeLimitMinutes">Time Limit (minutes)</label>
+          <label htmlFor="timeLimitMinutes">Time Limit in minutes (default)</label>
           <input
             id="timeLimitMinutes"
             name="timeLimitMinutes"
             type="number"
+            inputMode="numeric"
             min="1"
             value={form.timeLimitMinutes}
             onChange={handleChange}
@@ -145,11 +175,60 @@ export default function SubjectForm({ onSubmit, editingSubject, onCancelEdit }) 
           id="tabSwitchLimit"
           name="tabSwitchLimit"
           type="number"
+          inputMode="numeric"
           min="1"
           placeholder="Leave blank to disable — just log violations instead"
           value={form.tabSwitchLimit}
           onChange={handleChange}
         />
+      </div>
+
+      <div className={styles.customizeBox}>
+        <label className={styles.checkRow}>
+          <input
+            type="checkbox"
+            name="allowCustomize"
+            checked={form.allowCustomize}
+            onChange={handleCustomizeToggle}
+          />
+          <span>
+            <strong>Practice subject</strong> — let students choose their own number of
+            questions and time
+          </span>
+        </label>
+        <p className={styles.helperText}>
+          Results still save to My Results as usual. Practice subjects skip result emails,
+          activity-log entries, and tab-switch checks. Leave this off for real exams.
+        </p>
+
+        {form.allowCustomize && (
+          <div className={`${styles.row} ${styles.customizeFields}`}>
+            <div className={styles.field}>
+              <label htmlFor="maxQuestions">Max questions students can choose</label>
+              <input
+                id="maxQuestions"
+                name="maxQuestions"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                value={form.maxQuestions}
+                onChange={handleChange}
+              />
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="maxMinutes">Max minutes students can choose</label>
+              <input
+                id="maxMinutes"
+                name="maxMinutes"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                value={form.maxMinutes}
+                onChange={handleChange}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       <div className={styles.actions}>

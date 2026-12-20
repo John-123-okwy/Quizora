@@ -5,6 +5,7 @@ import {
   updateDoc,
   deleteDoc,
   getDocs,
+  getCountFromServer,
   writeBatch,
   serverTimestamp,
   query,
@@ -26,6 +27,13 @@ export async function getQuestionsBySubject(subjectId) {
   const q = query(questionsRef, where('subjectId', '==', subjectId));
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+// Cheap count (does not download every question document)
+export async function countQuestionsBySubject(subjectId) {
+  const q = query(questionsRef, where('subjectId', '==', subjectId));
+  const snap = await getCountFromServer(q);
+  return snap.data().count;
 }
 
 export async function createQuestion({
@@ -99,7 +107,6 @@ export async function deleteQuestion(questionId, questionText, actor, subjectCod
 }
 
 export async function bulkDeleteQuestions(questionIds, actor) {
-  // Firestore batch write limit is 500 — chunk if needed
   const chunks = [];
   for (let i = 0; i < questionIds.length; i += 450) {
     chunks.push(questionIds.slice(i, i + 450));

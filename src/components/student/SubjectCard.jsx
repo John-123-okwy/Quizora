@@ -1,14 +1,9 @@
 import { useNavigate } from 'react-router-dom';
-import { useExamSession } from '../../contexts/ExamSessionContext';
 import styles from './SubjectCard.module.css';
 
 export default function SubjectCard({ subject, isSelected, onToggleSelect }) {
   const navigate = useNavigate();
-  const { startSession } = useExamSession();
-
-  const handleSingleStart = () => {
-    navigate(`/subject/${subject.id}`);
-  };
+  const isPractice = subject.allowCustomize === true;
 
   return (
     <div className={`${styles.card} ${isSelected ? styles.cardSelected : ''}`}>
@@ -25,22 +20,32 @@ export default function SubjectCard({ subject, isSelected, onToggleSelect }) {
         <div>
           <h3 className={styles.name}>{subject.name}</h3>
         </div>
-        <span className={styles.code}>{subject.code}</span>
+        <div className={styles.headerRight}>
+          <span className={styles.code}>{subject.code}</span>
+          {isPractice && <span className={styles.practiceBadge}>Practice</span>}
+        </div>
       </div>
 
       <div className={styles.meta}>
         <div className={styles.metaItem}>
-          <span>Questions</span>
+          <span>{isPractice ? 'Default questions' : 'Questions'}</span>
           <span className={styles.metaValue}>{subject.numQuestions}</span>
         </div>
         <div className={styles.metaItem}>
-          <span>Duration</span>
+          <span>{isPractice ? 'Default time' : 'Duration'}</span>
           <span className={styles.metaValue}>{subject.timeLimitMinutes} min</span>
         </div>
       </div>
 
-      <button className={styles.proceedBtn} onClick={handleSingleStart}>
-        Proceed to Exam
+      {isPractice && (
+        <div className={styles.practiceHint}>You can set your own questions and time.</div>
+      )}
+
+      <button
+        className={styles.proceedBtn}
+        onClick={() => navigate(`/subject/${subject.id}`)}
+      >
+        {isPractice ? 'Customize & Start' : 'Proceed to Exam'}
       </button>
     </div>
   );

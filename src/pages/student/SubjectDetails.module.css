@@ -26,12 +26,14 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 0.75rem;
   margin-bottom: 1.5rem;
 }
 
 .name {
   font-size: 1.5rem;
   margin-bottom: 0.25rem;
+  word-break: break-word;
 }
 
 .code {
@@ -39,11 +41,21 @@
   font-size: 0.9rem;
 }
 
+.practiceTag {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background-color: rgba(47, 111, 237, 0.14);
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .statsGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
 }
 
 .statBox {
@@ -66,6 +78,87 @@
   margin-top: 0.25rem;
 }
 
+/* ===== Customize panel ===== */
+.customizeBox {
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  padding: 1.1rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.customizeTitle {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.customizeSub {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  margin-bottom: 1rem;
+  line-height: 1.5;
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.field label {
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.field input {
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 1rem;
+  min-height: 44px;
+  width: 100%;
+}
+
+.field input:focus {
+  outline: 2px solid var(--color-primary);
+}
+
+.fieldHint {
+  font-size: 0.74rem;
+  color: var(--color-text-muted);
+}
+
+.resetBtn {
+  background: none;
+  color: var(--color-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-top: 0.85rem;
+  padding: 0.25rem 0;
+}
+
+.resetBtn:hover {
+  text-decoration: underline;
+}
+
+.errorMsg {
+  background-color: rgba(214, 69, 69, 0.1);
+  color: var(--color-danger);
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  margin-bottom: 1rem;
+}
+
 .instructions {
   background-color: var(--color-bg);
   border-left: 3px solid var(--color-warning);
@@ -80,6 +173,7 @@
 .startBtn {
   width: 100%;
   padding: 0.85rem;
+  min-height: 48px;
   background-color: var(--color-primary);
   color: #fff;
   border-radius: var(--radius-sm);
@@ -100,4 +194,30 @@
   padding: 2rem;
   text-align: center;
   color: var(--color-text-muted);
+}
+
+@media (max-width: 480px) {
+  .container {
+    padding: 1rem;
+  }
+
+  .card {
+    padding: 1.25rem;
+  }
+
+  .name {
+    font-size: 1.25rem;
+  }
+
+  .statValue {
+    font-size: 1.5rem;
+  }
+
+  .statBox {
+    padding: 1rem 0.5rem;
+  }
+
+  .fieldRow {
+    grid-template-columns: 1fr;
+  }
 }
